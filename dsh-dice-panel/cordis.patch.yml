@@ -1,0 +1,5 @@
+# dsh-dice-panel —— DSH bundle patch
+# 右侧栏的「骰盘」标签页：KP 推检定，玩家点一下掷，结果落 dice.log 并回填输入框。
+- insert:
+    - id: dsh-dice-panel
+      name: dsh-dice-panel

@@ -1,0 +1,5 @@
+# dsh-chibi-decor —— DSH bundle patch
+# 左下角 DSH 娘装饰立绘（纯装饰层，pointer-events:none）
+- insert:
+    - id: dsh-chibi-decor
+      name: dsh-chibi-decor

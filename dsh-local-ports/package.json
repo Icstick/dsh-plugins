@@ -1,0 +1,41 @@
+{
+  "name": "dsh-local-ports",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "本机观察口：只读诊断（dsh-diag-port）+ 会话可达性探测（dsh-resume-agent），共用一个路由栅栏",
+  "license": "MIT",
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": {
+      "default": "./src/index.mjs"
+    },
+    "./diag": {
+      "default": "./src/diag.mjs"
+    },
+    "./resume": {
+      "default": "./src/resume.mjs"
+    },
+    "./guard": {
+      "default": "./src/guard.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

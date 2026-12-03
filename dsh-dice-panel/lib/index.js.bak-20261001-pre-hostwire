@@ -1,0 +1,2 @@
+/** dsh-dice-panel —— 纯客户端插件的宿主占位。真正的活都在 client.js 里。 */
+export function apply() {}

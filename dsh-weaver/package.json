@@ -1,0 +1,32 @@
+{
+  "name": "dsh-weaver",
+  "version": "0.1.0",
+  "description": "Local Weaver knowledge-base search tools (weaver_search, weaver_read) for DeepSeek Harness: FTS5 + LIKE search over 9 SQLite libraries.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "weaver",
+    "knowledge-base",
+    "fts5",
+    "lore",
+    "search"
+  ],
+  "type": "module",
+  "main": "./index.mjs",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1",
+    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.8 <0.3.0-0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.1.0-rc.8 <0.3.0-0",
+    "@deepseek-ai/schemastery": ">=3.0.0"
+  }
+}

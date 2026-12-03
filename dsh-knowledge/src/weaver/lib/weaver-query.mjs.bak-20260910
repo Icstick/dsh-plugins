@@ -1,0 +1,269 @@
+// Weaver knowledge-base query layer: FTS5 + LIKE search over the eight content
+// libraries under ~/.dsh/weaver-kb/db.
+//
+// Search strategy (2026-09-09 重写):
+//   1) 查询分词 —— 英文按词切分，CJK 按标点切段并生成 2-gram 滑窗（保留整段作高权重词）。
+//      旧实现把整串当短语，导致「weaver 清理 备份」这类多词查询必然零召回。
+//   2) 逐词 FTS5 MATCH + LIKE 召回，按「命中词数 + 字段权重」计分合并。
+//   3) 命中后 best-effort 累加 access_count / last_access（写失败不影响检索）。
+
+import { DatabaseSync } from 'node:sqlite'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+export const LIBRARIES = [
+  'lore', 'project', 'hardware', 'software-code', 'software-config',
+  'web', 'work-skill', 'workflow',
+]
+
+export const DB_ROOT = 'C:\\Users\\Administrator\\.dsh\\weaver-kb\\db'
+
+/** One scored search hit. */
+export class Hit {
+  constructor({ library, id, title, summary, source, tags, confidence, category, game, score, tokens }) {
+    Object.assign(this, { library, id, title, summary, source, tags, confidence, category, game, score, tokens: tokens ?? [] })
+  }
+}
+
+function normalizeLibraries(raw) {
+  if (!raw) return LIBRARIES
+  const want = raw.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  const bad = want.filter(w => !LIBRARIES.includes(w))
+  if (bad.length > 0) throw new Error('unknown librar' + (bad.length > 1 ? 'ies' : 'y') + ': ' + bad.join(', ') + ' (available: ' + LIBRARIES.join(', ') + ')')
+  return want
+}
+
+function escapeLike(s) {
+  return s.replace(/[%_\\]/g, m => '\\' + m)
+}
+
+function escapeFts(s) {
+  return s.replace(/"/g, '""')
+}
+
+/** Strip CJK name separators so 阮梅 matches 阮·梅. */
+function stripSep(s) {
+  return s.replace(/[\u00b7\u30fb\u2022\s\u3000]/g, '')
+}
+
+const CJK_RE = /^[\u4e00-\u9fff\u3400-\u4dbf]+$/
+
+/** CJK 单字停用词字符类（供整段切分用）：的/了/里/和/与… */
+const CJK_STOP_CHARS = '的了是在和与或及也就都而并但又里中上下个把被给对从到为之有不很太再还我你他她它这那吗呢吧啊呀么着过得地要会能可'
+
+/**
+ * 停用词（2026-09-10）：中文单字助词与英文虚词不构成检索信号，
+ * 留着只会让「命中词数」虚高、把评分带偏（例如「weaver 里清理备份的记录」里的「里」「的」）。
+ */
+const STOPWORDS = new Set([
+  '的', '了', '是', '在', '和', '与', '或', '及', '也', '就', '都', '而', '并', '但', '又',
+  '里', '中', '上', '下', '个', '把', '被', '给', '对', '从', '到', '为', '以', '之',
+  '有', '没', '不', '很', '太', '再', '还', '我', '你', '他', '她', '它', '这', '那',
+  '吗', '呢', '吧', '啊', '呀', '么', '着', '过', '得', '地', '要', '会', '能', '可',
+  'the', 'a', 'an', 'of', 'to', 'and', 'or', 'is', 'are', 'was', 'were', 'be', 'in', 'on', 'at', 'for', 'with',
+])
+
+/**
+ * Split a free-text query into recall tokens.
+ * English/ASCII runs stay whole; CJK segments keep the full segment and gain
+ * 2-gram windows (a full phrase hit ranks highest, partial words still recall).
+ * Stopwords are dropped unless the whole query is a stopword (then it is kept).
+ */
+export function tokenizeQuery(query, maxTokens = 8) {
+  const raw = (query ?? '').trim()
+  if (raw.length === 0) return []
+  const out = []
+  const push = (t, { keepStopword = false } = {}) => {
+    const v = t.trim()
+    if (v.length === 0) return
+    if (!keepStopword && STOPWORDS.has(v.toLowerCase())) return
+    if (!out.includes(v)) out.push(v)
+  }
+  for (const seg of raw.split(/[\s,，、;；:：!！?？()（）\[\]【】"'“”‘’/\\|]+/)) {
+    if (seg.length === 0) continue
+    if (!CJK_RE.test(seg)) { push(seg); continue }
+    // CJK：先按单字停用词切子段，再在子段内做 2-gram——
+    // 否则「里清理备份的记录」会滑出「理备」「份的」这类跨词边界的噪声词。
+    for (const part of seg.split(new RegExp('[' + CJK_STOP_CHARS + ']+')).filter(Boolean)) {
+      if (part.length <= 3) { push(part); continue }
+      push(part)
+      for (let i = 0; i + 2 <= part.length; i++) push(part.slice(i, i + 2))
+    }
+  }
+  // 整条查询都是停用词时不返回空（否则「的了」这类输入直接零召回而不是照常检索）
+  if (out.length === 0) for (const seg of raw.split(/\s+/)) push(seg, { keepStopword: true })
+  return out.slice(0, maxTokens)
+}
+
+/**
+ * Best-effort access-count bump.
+ * Never throws: a read-only, busy or locked db must not break search. A short
+ * busy_timeout plus one retry absorbs the common case where a concurrent reader
+ * still holds the file.
+ */
+function bumpAccess(dbPath, rowids) {
+  if (rowids.length === 0) return 0
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const db = new DatabaseSync(dbPath)
+      try {
+        db.exec('PRAGMA busy_timeout = 3000')
+        const stmt = db.prepare('UPDATE entries SET access_count = access_count + 1, last_access = ? WHERE rowid = ?')
+        const ts = new Date().toISOString()
+        let n = 0
+        for (const r of rowids) n += stmt.run(ts, r).changes ?? 0
+        return n
+      } finally { db.close() }
+    } catch (err) {
+      if (attempt === 0) continue
+      return 0
+    }
+  }
+  return 0
+}
+
+/**
+ * Search the weaver libraries.
+ * @param query - the search text (multi-word / multi-CJK-phrase supported)
+ * @param libraries - comma-separated library names or undefined for all
+ * @param limit - max hits
+ * @param includeBody - also scan body with LIKE (slower)
+ */
+export function searchWeaver({ query, libraries, limit = 8, includeBody = false }) {
+  const q = (query ?? '').trim()
+  if (q.length === 0) throw new Error('query must be a non-empty string')
+  if (q.length > 200) throw new Error('query must be at most 200 characters')
+  const libs = normalizeLibraries(libraries)
+  const max = Math.min(Math.max(limit, 1), 50)
+  const tokens = tokenizeQuery(q)
+  if (tokens.length === 0) throw new Error('query must contain at least one searchable token')
+  const normQ = stripSep(q).toLowerCase()
+  const hits = []
+  const seen = new Set()
+  const touched = new Map() // lib -> rowids
+
+  for (const lib of libs) {
+    const dbPath = join(DB_ROOT, lib + '.db')
+    if (!existsSync(dbPath)) continue
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      db.exec('PRAGMA busy_timeout = 3000')
+      // per-token recall, merged by rowid
+      const byRowid = new Map()
+      for (const tk of tokens) {
+        let ftsRows = []
+        try {
+          ftsRows = db.prepare(
+            'SELECT rowid, bm25(entries_fts) AS rank FROM entries_fts WHERE entries_fts MATCH ? ORDER BY rank LIMIT ?'
+          ).all('"' + escapeFts(tk) + '"', max)
+        } catch { /* malformed MATCH → LIKE only */ }
+        for (const r of ftsRows) {
+          const cur = byRowid.get(r.rowid) ?? { tokens: new Set(), ranks: [] }
+          cur.tokens.add(tk)
+          cur.ranks.push(r.rank)
+          byRowid.set(r.rowid, cur)
+        }
+        const like = '%' + escapeLike(tk) + '%'
+        const likeSql = 'WHERE title LIKE ? OR summary LIKE ? OR tags LIKE ?' + (includeBody ? ' OR body LIKE ?' : '')
+        const params = includeBody ? [like, like, like, like] : [like, like, like]
+        const likeRows = db.prepare('SELECT rowid, * FROM entries ' + likeSql + ' LIMIT 200').all(...params)
+        for (const r of likeRows) {
+          const cur = byRowid.get(r.rowid) ?? { tokens: new Set(), ranks: [] }
+          cur.tokens.add(tk)
+          cur.like = r
+          byRowid.set(r.rowid, cur)
+        }
+      }
+
+      // 分隔符无关的兜底：查「阮梅」也能命中标题「阮·梅造物」
+      if (normQ.length >= 2) {
+        const nLike = '%' + escapeLike(normQ) + '%'
+        const nRows = db.prepare(
+          "SELECT rowid, * FROM entries WHERE REPLACE(REPLACE(title, '·', ''), ' ', '') LIKE ? OR REPLACE(REPLACE(summary, '·', ''), ' ', '') LIKE ? LIMIT 200"
+        ).all(nLike, nLike)
+        for (const r of nRows) {
+          const cur = byRowid.get(r.rowid) ?? { tokens: new Set(), ranks: [] }
+          cur.normPhrase = true
+          cur.like = r
+          byRowid.set(r.rowid, cur)
+        }
+      }
+
+      const rowids = []
+      for (const [rowid, m] of byRowid) {
+        const e = m.like ?? db.prepare('SELECT * FROM entries WHERE rowid = ?').get(rowid)
+        if (!e) continue
+        if (seen.has(lib + '/' + e.id)) continue
+        seen.add(lib + '/' + e.id)
+        const title = (e.title ?? '').toLowerCase()
+        const summary = (e.summary ?? '').toLowerCase()
+        const tags = (e.tags ?? '').toLowerCase()
+        const nTitle = stripSep(title)
+        const nSummary = stripSep(summary)
+        let score = 0
+        // full-phrase bonus (backwards compatible with single-keyword queries)
+        if (normQ.length > 0) {
+          if (nTitle.includes(normQ)) score += 100
+          if (nSummary.includes(normQ)) score += 30
+          if (tags.includes(q.toLowerCase())) score += 20
+        }
+        if (m.normPhrase) score += 60
+        // per-token credit
+        let tokenHits = 0
+        for (const tk of m.tokens) {
+          const t = tk.toLowerCase()
+          let credited = false
+          if (title.includes(t)) { score += 20; credited = true }
+          if (summary.includes(t)) { score += 8; credited = true }
+          if (tags.includes(t)) { score += 5; credited = true }
+          if (credited) tokenHits++
+        }
+        score += tokenHits * 10
+        if (m.ranks.length > 0) score += Math.max(0, 10 - Math.min(...m.ranks))
+        hits.push(new Hit({
+          library: lib, id: e.id, title: e.title, summary: e.summary,
+          source: e.source, tags: e.tags, confidence: e.confidence,
+          category: e.category, game: e.game, score,
+          tokens: [...m.tokens],
+        }))
+        rowids.push(rowid)
+      }
+      touched.set(lib, rowids)
+    } finally {
+      db.close()
+    }
+  }
+
+  hits.sort((a, b) => b.score - a.score || a.library.localeCompare(b.library))
+  const top = hits.slice(0, max)
+
+  // best-effort: count what actually got returned as 'used'
+  const topRowids = new Map()
+  for (const h of top) {
+    const list = touched.get(h.library)
+    if (list) topRowids.set(h.library, list)
+  }
+  for (const [lib, rowids] of topRowids) {
+    bumpAccess(join(DB_ROOT, lib + '.db'), rowids)
+  }
+  return top
+}
+
+/** Read one entry's full body and bump its access counter. */
+export function readWeaverEntry(library, id) {
+  const lib = (library ?? '').trim().toLowerCase()
+  if (!LIBRARIES.includes(lib)) throw new Error('unknown library "' + library + '" (available: ' + LIBRARIES.join(', ') + ')')
+  const dbPath = join(DB_ROOT, lib + '.db')
+  if (!existsSync(dbPath)) throw new Error('library file not found: ' + dbPath)
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  let entry
+  let rowid
+  try {
+    const row = db.prepare('SELECT rowid, * FROM entries WHERE id = ?').get(id)
+    if (row) { rowid = row.rowid; entry = { ...row }; delete entry.rowid }
+  } finally {
+    db.close()
+  }
+  if (rowid !== undefined) bumpAccess(dbPath, [rowid])
+  return entry ?? null
+}

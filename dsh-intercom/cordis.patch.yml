@@ -1,0 +1,20 @@
+# dsh-intercom bundle patch（A 机侧 · DESKTOP-G4EAACD）
+#
+# ⚠ 2026-10-15：**这里不是配置的生效层。**
+#   本文件（插件目录里的 bundle 层）只在 DSH 启动时读一次，不吃 HMR —— 改它，
+#   运行中的实例不会有任何反应（当天实测：20:18 改完，20:20 的投递回执纹丝不动）。
+#   A 上真正生效的 intercom 配置在：
+#       %DSH_HOME%/profiles/desktop/cordis.patch.yml      ← 改这份，约 15 秒生效
+#
+#   层序依据（DSH 源码 packages/bundle/web-app/cordis.patch.yml 头部注释）：
+#     "rows here override base rows by id, with the profile's own cordis.patch.yml
+#      and any --patch overlays still to come"
+#   即 profile 层**最后**应用，按 id 覆盖本层。
+#   并且 "A patch replaces the targeted row's whole config" —— patch 是**整块替换**，
+#   不是深合并。两份都写 config 只会各说各话，改错一份就重现「改了没反应」。
+#
+#   因此本文件只留注册行（id / name），配置全部下沉到 profile 层：单一真源。
+#   旧配置全文备份：cordis.patch.yml.bak-20261015-pre-mailbox
+- insert:
+    - id: intercom
+      name: dsh-intercom

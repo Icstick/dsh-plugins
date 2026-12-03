@@ -1,0 +1,32 @@
+{
+  "name": "dsh-stdf",
+  "version": "0.1.0",
+  "description": "STDF V4 ATE test-data parser tools (stdf_summary, stdf_query) for DeepSeek Harness: yield, bin distribution, per-test results, record extraction.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "stdf",
+    "ate",
+    "semiconductor",
+    "test-data",
+    "yield"
+  ],
+  "type": "module",
+  "main": "./index.mjs",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/independent.test.mjs test/stdf.test.mjs test/tools.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1",
+    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/schemastery": ">=3.0.0"
+  }
+}

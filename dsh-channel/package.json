@@ -1,0 +1,41 @@
+{
+  "name": "dsh-channel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "跨机通道：intercom（跨机直连消息）+ fleet（启动对齐与心跳），合体后一个包",
+  "license": "MIT",
+  "main": "./index.mjs",
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./intercom": {
+      "default": "./src/intercom.mjs"
+    },
+    "./fleet": {
+      "default": "./src/fleet.js"
+    },
+    "./client": {
+      "default": "./client.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "src",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

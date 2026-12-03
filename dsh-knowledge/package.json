@@ -1,0 +1,40 @@
+{
+  "name": "dsh-knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "知识域：weaver（手动查本地知识库）+ knowledge-recall（自动召回）——同一份 weaver-kb 的两个入口，合体后一个包",
+  "license": "MIT",
+  "main": "./index.mjs",
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./weaver": {
+      "default": "./src/weaver/index.mjs"
+    },
+    "./recall": {
+      "default": "./src/recall/index.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "templates",
+    "scripts"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\" \"test/legacy/*.test.mjs\"",
+    "link:schemastery": "node scripts/link-schemastery.mjs",
+    "check:schemastery": "node scripts/link-schemastery.mjs --check"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

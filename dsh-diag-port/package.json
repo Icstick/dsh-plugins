@@ -1,0 +1,29 @@
+{
+  "name": "dsh-diag-port",
+  "description": "只读诊断口：把 .tooling/scripts 的体检结果经**带认证**的 HTTP 路由暴露给 GUI/外部（零运行时依赖；栅栏走 connection.requestRejection）",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "license": "MIT"
+}

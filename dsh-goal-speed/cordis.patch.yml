@@ -1,0 +1,4 @@
+# dsh-goal-speed：多行 GoalBar + 实时 Token 流速徽标（从 dsh-soup 剥离）。
+- insert:
+    - id: ui-goal-speed
+      name: 'dsh-goal-speed'

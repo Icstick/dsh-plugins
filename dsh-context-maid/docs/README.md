@@ -1,0 +1,22 @@
+# docs 索引（dsh-context-maid）
+
+> 命名约定（三插件仓库统一，2026-09-07 定）：
+> - `README.md`（根）= 主文档（背景/安装/配置/行为语义）
+> - `AGENTS.md`（根）= agent 导航与纪律（进仓先读）
+> - `ACKNOWLEDGMENTS.md`（根）= 参考项目致谢
+> - `docs/DEVELOPMENT-PLAN.md` = 开发计划与问题登记（backlog）
+> - `docs/design.md` = 设计文档（架构/模块/决策背景）
+> - `docs/adr/NNN-<slug>.md` = 架构决策记录（只追加，索引见 docs/adr/README.md）
+> - `docs/PLAN-<主题>.md` = 专项执行计划（多日/跨里程碑的大型改造）
+> - 文档语言：中文主文档；代码内注释中文（面向中文团队）
+
+## 本仓文档
+
+| 文件 | 内容 |
+|---|---|
+| design.md | 设计文档（五级策展模型、模块架构、配置全表、里程碑） |
+| DEVELOPMENT-PLAN.md | 开发计划与问题登记（backlog，含审查发现与解法） |
+| adr/README.md | ADR 索引（当前无独立 ADR；重大决策由此启用） |
+| PLAN-20261113-structure-reliability.md | 结构层计划（B19）：哨兵/心跳/契约指纹/降级/告警，R0→R5 |
+| PLAN-20261113-state-fold.md | 语义层计划（B20）：CHECKPOINT v1 工件/字段级对账/指针化，M0→M6 |
+| PLAN-20260921-quality-gaps.md | 质量缺口计划（B12-B14，已部分落地） |

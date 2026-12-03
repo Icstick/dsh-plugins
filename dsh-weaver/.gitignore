@@ -1,0 +1,6 @@
+# local runtime / backups
+node_modules/
+*.bak-*
+*.log
+*.out
+*.err

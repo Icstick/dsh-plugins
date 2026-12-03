@@ -1,0 +1,22 @@
+# dsh-knowledge —— 知识域（2026-10-25 合体完成）
+#
+# 从「部署组」升级为**真正的合并包**：两条功能的代码在 src/ 子目录下，
+# entry 的 name 改指子路径，成员包已从 profile 移除。
+#
+# entry id 一个没改（UI 开关打的是 id）：
+#   weaver            —— src/weaver/（手动查：weaver_search / weaver_read）
+#   knowledge-recall  —— src/recall/（自动召回 + 注入段 kr.recall）
+#
+# ⚠ 本包必须保留一个 node_modules junction：
+#     dsh-knowledge/node_modules  ->  %DSH_HOME%/profiles/node_modules
+#   原因（2026-10-25 双探针实测，知识库 wv-20261025-002）：DSH 的 loader 加载**子路径 entry** 时，
+#   entry 模块内部 import '@deepseek-ai/*' 会失败且静默不挂载；包根 entry 则正常。
+#   而插件真实路径在 D:\DSH_workspace\...，Node 按文件位置往上找永远碰不到 profiles/node_modules。
+#   在包内补一条链接即可接上解析链。**换机部署时必须重建这条链接**（见 README）。
+#
+# ⚠ 不搬 recall 的 client：它在 0.1.7+ 是死 UI（settingsScope 已删），而 client 是包级的、随包加载不随 entry 启停。
+- insert:
+    - id: weaver
+      name: 'dsh-knowledge/weaver'
+    - id: knowledge-recall
+      name: 'dsh-knowledge/recall'

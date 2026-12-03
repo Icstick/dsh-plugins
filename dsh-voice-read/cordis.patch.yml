@@ -1,0 +1,17 @@
+# dsh-voice-read bundle patch
+# 用法：profile 的 bundles 里加一项，然后重启 DSH（插件只在启动时加载）。
+- insert:
+    - id: voice-read
+      name: dsh-voice-read
+      # 注入写在「行」上才生效（cordis loader 读的是 entry.options.inject，见 context-maid 的注释）。
+      inject: [sessions, webServer]
+      config:
+        enabled: true
+        autoRead: false
+        engine: edge
+        edgeVoice: zh-CN-XiaoxiaoNeural
+        edgeRate: '+0%'
+        rate: 0
+        voice: 'Microsoft Huihui Desktop'   # 中文音色；留空则用系统默认（可能是英文音色，读中文会怪）
+        maxChars: 600
+        maxFailures: 3

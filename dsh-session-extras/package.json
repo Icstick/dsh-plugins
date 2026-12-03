@@ -1,0 +1,26 @@
+{
+  "name": "dsh-session-extras",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "会话界面增强部署组：session-pulse（会话条状态）+ session-tab（右栏双会话）+ persona-spinner-mio（运行状态文案）+ goal-speed（GoalBar 与流速）四条 entry 收进一个 bundle（第一阶段：只换部署单元，不搬代码）",
+  "license": "MIT",
+  "main": "./index.mjs",
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

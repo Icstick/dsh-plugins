@@ -1,0 +1,15 @@
+{
+  "name": "dsh-persona-state",
+  "description": "把 work_state 的推进状态作为每步重装的 prompt context 注入：让她每一轮都看得见自己答应了什么、还欠着什么",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": { ".": { "default": "./src/index.mjs" }, "./cordis.patch.yml": "./cordis.patch.yml", "./package.json": "./package.json" },
+  "files": ["src", "cordis.patch.yml", "README.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "peerDependencies": { "@deepseek-ai/cordis": "^4.0.1" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" },
+  "engines": { "node": "^22.19.0 || >=24.0.0" },
+  "license": "MIT",
+  "keywords": ["dsh-plugin", "deepseek-harness", "cordis", "persona"]
+}

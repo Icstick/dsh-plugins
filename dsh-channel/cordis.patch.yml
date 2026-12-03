@@ -1,0 +1,20 @@
+# dsh-channel —— 跨机通道域（2026-10-25 合体）
+#
+# 两条功能的代码在本包内：
+#   src/intercom.mjs —— intercom（跨机直连消息；依赖 @deepseek-ai/dsh-tools + schemastery）
+#   src/fleet.js     —— fleet（启动对齐 + 心跳 + 加载界面；纯 node: 内置）
+#   src/dsh-boot.mjs —— fleet 用 import.meta.url 定位同目录的这个脚本，所以必须与 fleet.js 同层
+#   client.js        —— fleet 的浏览器侧（本包唯一的 client；client 是包级唯一入口）
+#
+# entry id 原样沿用：intercom / fleet。
+#
+# ⚠ 本包必须保留 node_modules junction：
+#     dsh-channel/node_modules -> %DSH_HOME%/profiles/node_modules
+#   原因见知识库 wv-20261025-002：子路径 entry 内 import '@deepseek-ai/*' 需靠它解析。换机重建。
+#
+# ⚠ intercom 的**配置**仍然全在 profile 层（- id: intercom 那一块），本文件不重述任何 config。
+- insert:
+    - id: intercom
+      name: 'dsh-channel/intercom'
+    - id: fleet
+      name: 'dsh-channel/fleet'

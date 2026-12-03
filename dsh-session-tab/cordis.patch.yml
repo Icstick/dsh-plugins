@@ -1,0 +1,4 @@
+# dsh-session-tab bundle layer.
+- insert:
+    - id: session-tab
+      name: dsh-session-tab

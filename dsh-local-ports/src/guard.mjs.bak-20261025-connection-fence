@@ -1,0 +1,108 @@
+// dsh-local-ports/src/guard.mjs —— 本包唯一的路由栅栏（四道闸）
+//
+// 由来：dsh-diag-port 原本自包含一份（index.mjs:75-113，2026-10-04 装了三轮才装上），
+// dsh-resume-agent / dsh-chibi-decor / dsh-backup 各有一份不等价的实现。合并的第一收益
+// 就是把这四份收敛到一处 —— 同一份语义、同一个 header、同一套拒绝码。
+//
+// 四道闸（顺序固定）：
+//   1) Host 头解析得出      → 否则 403 deny-host
+//   2) Host 必须是回环名     → 否则 403 deny-rebind（挡 DNS rebinding）
+//   3) Origin 给了就必须同源 → 否则 403 deny-origin（挡跨站 CSRF）
+//   4) 问宿主 requestRejection → 401/403（浏览器未认证），取不到就只剩前三道
+//
+// 纪律（沿用 diag-port 的教训③）：**每次判定都写 x-route-guard**，放行也写。
+// 否则从响应头看不出栅栏到底走没走到，只能靠"没被拒绝"倒推 —— 那是假绿。
+
+export const GUARD_HEADER = 'x-route-guard'
+
+const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+
+export function isLoopbackHostname (h) {
+  if (!h) return false
+  const x = String(h).toLowerCase()
+  if (x === 'localhost' || x === '[::1]') return true
+  return LOOPBACK_HOSTNAMES.has(x)
+}
+
+export function headerOf (req, name) {
+  try {
+    const v = req && req.headers ? req.headers[name] : undefined
+    return Array.isArray(v) ? v[0] : v
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * @param {object} ctx 插件 ctx（用来兜底找 connection 服务）
+ * @param {object} [opts] { warn }
+ * @returns {(req, res, scope?) => boolean} 返回 true 表示已被拒绝（调用方直接 return）
+ */
+export function createGuard (ctx, opts = {}) {
+  const warn = typeof opts.warn === 'function' ? opts.warn : console.warn
+  let warned = false
+
+  return function guard (req, res, scope) {
+    const mark = (v) => { try { res.setHeader(GUARD_HEADER, v) } catch {} }
+
+    // 1) Host 存在且可解析
+    const rawHost = headerOf(req, 'host')
+    if (!rawHost) { mark('deny-host'); res.statusCode = 403; res.end(); return true }
+    let hostname = null
+    let hostFull = null
+    try {
+      const u = new URL('http://' + rawHost)
+      hostname = u.hostname
+      hostFull = u.host
+    } catch {}
+
+    // 2) 回环名
+    if (!isLoopbackHostname(hostname)) { mark('deny-rebind'); res.statusCode = 403; res.end(); return true }
+
+    // 3) Origin（给了就必须与 Host 同源；"null" 视为无 Origin）
+    const origin = headerOf(req, 'origin')
+    if (origin !== undefined && origin !== null && origin !== 'null') {
+      try {
+        if (new URL(origin).host.toLowerCase() !== String(hostFull).toLowerCase()) {
+          mark('deny-origin'); res.statusCode = 403; res.end(); return true
+        }
+      } catch {
+        mark('deny-origin'); res.statusCode = 403; res.end(); return true
+      }
+    }
+
+    // 4) 宿主认证
+    try {
+      const cands = [
+        scope && (scope.connection || (typeof scope.get === 'function' ? scope.get('connection') : null)),
+        ctx && ctx.connection,
+        ctx && typeof ctx.get === 'function' ? ctx.get('connection') : null,
+      ]
+      const conn = cands.find((c) => c && typeof c.requestRejection === 'function')
+      if (!conn) {
+        if (!warned) {
+          warned = true
+          warn('[dsh-local-ports] connection.requestRejection 取不到 —— 只剩前三道闸（回环 + Origin）')
+        }
+        mark('local')
+        return false
+      }
+      const code = conn.requestRejection(req)
+      if (code === undefined || code === null || code === false) { mark('connection'); return false }
+      mark('connection-deny')
+      res.statusCode = typeof code === 'number' ? code : 403
+      res.end()
+      return true
+    } catch {
+      mark('local')
+      return false
+    }
+  }
+}
+
+export function sendJson (res, obj, status = 200) {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('cache-control', 'no-store')
+  res.end(JSON.stringify(obj, null, 2))
+}

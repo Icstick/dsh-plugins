@@ -1,0 +1,18 @@
+{
+  "name": "dsh-intercom",
+  "version": "0.1.0",
+  "description": "「DSH·intercom」：跨机直连消息工具 intercom_status / intercom_send / intercom_read，经 ssh 调对端 dsh-attach。即时反馈走这条路，讨论式闲聊走 bbs。",
+  "keywords": ["deepseek-harness", "dsh", "dsh-plugin", "intercom", "agent", "ssh"],
+  "type": "module",
+  "main": "./index.mjs",
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/schemastery": ">=3.0.0"
+  }
+}

@@ -1,0 +1,5 @@
+# dsh-maid-sentinel bundle patch
+# 哨兵刻意不 import context-maid 的任何东西：maid 因依赖断裂/遮蔽失效时，它照样能启动并报警。
+- insert:
+    - id: maid-sentinel
+      name: dsh-maid-sentinel

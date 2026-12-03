@@ -1,0 +1,43 @@
+{
+  "name": "dsh-tool-defer",
+  "description": "客户端延迟工具加载：把 MCP/浏览器/网络扩展组从 agent 可见集里掩掉，模型用 tool_search 发现、tool_load 揭示（零运行时依赖，掩码静态优先以保护 prompt cache）",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": {
+      "default": "./src/index.mjs"
+    },
+    "./defer": {
+      "default": "./src/defer.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "docs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "measure": "node scripts/measure.mjs"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  },
+  "license": "MIT",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "deferred-tool-loading",
+    "context-budget"
+  ]
+}

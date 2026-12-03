@@ -1,0 +1,24 @@
+# dsh-tool-defer bundle patch
+#
+# 掩码清单可配置（点号扁平键；支持 `前缀*` 通配）。
+# 回滚 = 删掉下面这一行的 `config` 段并把 enabled 置 false，或整个摘掉本 bundle。
+- insert:
+    - id: tool-defer
+      name: dsh-tool-defer
+      config:
+        # 逃生开关：false = 本插件完全不干预（不注册工具、不挂监听、不上掩码）。
+        enabled: true
+        # 默认掩掉「可延迟组」——G 实测占目录 68.5%（PTC）/ 75.6%（native）。
+        # 默认**不掩**任何原生核心工具（read / run_code / pwsh / fs_* / todo_* …）。
+        defer:
+          - mcp__*        # 所有 MCP 服务器（mcp__cua__* / mcp__chromedevtools__*）
+          - browser_*     # @anweat/dsh-browser 的 24 个浏览器工具
+          - web_*         # web_search_pro / web_fetch_pro / web_platform_search … 13 个
+        # 保护清单：命中的名字永不被掩（run_code 是硬保护，无需也不允许写在这里）。
+        protect:
+          - tool_search
+          - tool_load
+        searchMaxResults: 5
+        searchMaxChars: 30000
+        loadMaxChars: 40000
+        descriptionMaxChars: 600

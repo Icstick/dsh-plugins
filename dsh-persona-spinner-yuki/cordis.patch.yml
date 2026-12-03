@@ -1,0 +1,15 @@
+# dsh-persona-spinner-yuki —— DSH bundle patch
+# 把对话里的运行状态文案（默认「深度求索中...」）换成 御影雪 / Mikage Yuki 的一套口语。
+#
+# 本包**固定人格**：yuki。没有 persona 配置项——每台机装自己那一包就是隔离本身。
+# 行 config 只剩两个运行参数（都由【宿主半侧】解析，再经 webserver 的 index-inject
+# global 行送给浏览器；浏览器侧插件拿不到 entry config）：
+#   key        要替换的 locale key（默认 chat.deepDiving）
+#   intervalMs 短语切换间隔毫秒（默认 3500，下限 1000）
+# 行 config 是**整块替换**：profile 侧若要覆盖，留下的键都要重述。
+- insert:
+    - id: persona-spinner-yuki
+      name: dsh-persona-spinner-yuki
+      config:
+        key: chat.deepDiving
+        intervalMs: 3500

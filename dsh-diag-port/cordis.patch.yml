@@ -1,0 +1,4 @@
+# dsh-diag-port —— 只读诊断口（bundle 层补丁）
+- insert:
+    - id: dsh-diag-port
+      name: 'dsh-diag-port'

@@ -1,0 +1,4 @@
+# dsh-weaver bundle patch: mount the weaver knowledge-base tools.
+- insert:
+    - id: weaver
+      name: dsh-weaver

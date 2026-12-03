@@ -1,0 +1,44 @@
+# dsh-tool-defer 掩码前后实测
+# 会话库: C:\Users\NeoVox\.dsh\sessions（扫描最近 24 个 >200KB 的会话日志）
+# 掩码配置: defer=["mcp__*","browser_*","web_*"]  protect=["tool_search","tool_load"]
+
+## 模式 A：原生内联（C:\Users\NeoVox\.dsh\sessions\--D-DSH_workspace--\session-415a2a35-6bab-465b-8519-8408caa04c67\session.v4.jsonl.zstd）
+  request/header 条数=2（取最后一条 = 当次请求的完整目录）
+  BEFORE 工具数=172  定义 JSON 字节=201,118
+  BEFORE 定义 JSON 字符=199,921
+    MCP cua                n=  57 chars=  106,731 share=53.1%
+    other native/plugin    n=  49 chars=   49,030 share=24.4%
+    MCP chromedevtools     n=  29 chars=   23,668 share=11.8%
+    browser (dsh-browser)  n=  24 chars=   13,043 share=6.5%
+    web_*                  n=  13 chars=    8,646 share=4.3%
+  可延迟组（默认清单命中）=123 个 / 152,088 字节 = 75.6%
+  AFTER  工具数=49  定义 JSON 字节=49,030
+  系统提示字符=12,829  首轮 usage={"inputTokens":63669,"outputTokens":219,"cacheReadTokens":0,"cacheWriteTokens":0,"totalTokens":63888}
+  实测反推字符/token=3.34 ⇒ 省下 ≈ 45,515 token/请求
+  最重的可延迟条目: mcp__cua__click(7,022), mcp__cua__get_window_state(6,550), mcp__cua__type_text(5,647), mcp__cua__hotkey(5,606), mcp__cua__press_key(4,654)
+
+## 模式 B：PTC / run_code（C:\Users\NeoVox\.dsh\sessions\--D-DSH_workspace--\session-19a9b67b-a38f-4ce3-9fd0-afc29af8836d\session.v4.jsonl.zstd）
+  header.tools=1  系统提示字符=166,827  SDK 块字符=147,612（占系统提示 88.5%）
+  BEFORE SDK 成员 n=171 合计字符=147,135
+    MCP cua                n=  57 chars=   64,379 share=43.8%
+    other native/plugin    n=  49 chars=   48,453 share=32.9%
+    browser (dsh-browser)  n=  24 chars=   15,484 share=10.5%
+    web_*                  n=  12 chars=   10,293 share=7.0%
+    MCP chromedevtools     n=  29 chars=    8,526 share=5.8%
+  可延迟组（默认清单命中）=122 个 / 98,682 字符 = 67.1% of SDK 成员
+  AFTER  SDK 成员 n=49 合计字符=48,453 ⇒ SDK 块 48,930 字符（29.3% of 系统提示）
+  首轮 usage={"inputTokens":47778,"outputTokens":13,"cacheReadTokens":3072,"cacheWriteTokens":0,"totalTokens":50863}
+  实测反推字符/token=3.28（系统提示/首轮总输入）⇒ 省下 ≈ 30,079 token/请求（占该次提示 59.2%）
+  单成员开销（实测）: min=176 中位=653 max=3922
+
+## 新增两个发现工具的代价
+  用 src/index.mjs 的 buildDiscoveryDefinitions 真实定义投影（native 口径 = 精确值）
+    tool_search  bytes=   928  chars=   928
+    tool_load    bytes=   620  chars=   620
+    合计        bytes= 1,548  chars= 1,548
+  PTC 口径：本脚本**未**逐字渲染 SDK 声明（渲染器是 harness checkout 里的 TS），
+  故按同块实测单成员开销给区间：352 ~ 7844 字符；点估计 = 2 × 中位成员 = 1306 字符。
+
+## 净收益
+  原生：省 ≈ 45,515 token/请求，新增 ≈ 463 token ⇒ 净 ≈ 45,052 token/请求
+  PTC ：省 ≈ 30,079 token/请求，新增 ≈ 107~2391 token（区间估计）⇒ 净 ≈ 27,688~29,972 token/请求

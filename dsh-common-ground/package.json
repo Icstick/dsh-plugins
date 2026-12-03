@@ -1,0 +1,27 @@
+{
+  "name": "dsh-common-ground",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "共识注入：把一批「大家都默认共享、无需每次重说的前提」注册成 system-prompt section。第一项是御影家三姐妹的分工骨架；后续可加项目约定 / 环境事实 / 用户偏好。",
+  "license": "MIT",
+  "main": "./index.mjs",
+  "exports": {
+    ".": {
+      "default": "./index.mjs"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "sources.json",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

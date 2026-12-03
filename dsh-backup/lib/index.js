@@ -27,12 +27,7 @@ import { existsSync, createReadStream, createWriteStream, readFileSync, writeFil
 import { join, basename, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { randomBytes } from 'node:crypto'
-// Register a settings namespace so the backup card appears in the Plugins →
-// Plugin Configuration list (the tab only renders cards for namespaces the
-// host serves). The card's own config still lives in 备份工作目录/config.json;
-// this namespace is a presence marker, not a second config source.
-import { installSettingsSection, settingsNamespace } from '@deepseek-ai/dsh-settings'
-import z from '@deepseek-ai/schemastery'
+import { judgeRequest, attachConnection } from '../../../_shared/guard.mjs'
 
 export const name = 'dsh-backup'
 export const inject = ['sessions']
@@ -90,15 +85,18 @@ const NEVER_RESTORE = new Set([
 // Files that are excluded from "config"-scope backups too (keys never leave).
 const NEVER_BACKUP_KEYS = new Set(['.credentials.yaml', 'modlens-config.json', 'config.json'])
 
-// Plugin bodies: user-installed plugins live in the web profile's node_modules,
-// listed in package.json's dependencies. Official @deepseek-ai bundles and
-// transitive deps are excluded — they can be reinstalled from npm.
-const HOSTED_BUNDLES = new Set(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'])
-// Files never copied into plugin-body backups (identity / keys / noise).
-const PLUGIN_SKIP = new Set(['.bin', '.cache', 'node_modules', '.git', 'dist'])
+// 2026-10-25：栅栏改用共享件（共享四道闸；本文件原先只有 Host 回环一项）。
+let connectionGetter = null
+// 2026-11-08：公网域名允许列表（千寻侧 dsh.spacesteampunk.cn 用）。
+// 共享四道闸的第 2 道原本只认回环，所以本插件在自己域名下所有路由恒 403；
+// guard.mjs 新增 opts.allowedHosts（精确匹配、默认空），这里把它从插件配置透传过去。
+// 不配 = 行为与以前逐字相同。
+let guardAllowedHosts = []
 
 export function apply(ctx, config = {}) {
   log('apply called, inject services:', JSON.stringify(config))
+  connectionGetter = attachConnection(ctx)
+  guardAllowedHosts = Array.isArray(config.allowedHosts) ? config.allowedHosts : []
   // Load persisted user config from <default backupRoot>/备份工作目录/config.json.
   // The persisted file wins over patch config so the settings card is the
   // source of truth once the user edits it; patch values act as defaults.
@@ -141,15 +139,6 @@ export function apply(ctx, config = {}) {
         log('route registration failed:', e?.message ?? e)
       }
     })
-    // Register a settings namespace so the backup card appears in the
-    // Plugins → Plugin Configuration list (presence marker only; the card's
-    // config stays in 备份工作目录/config.json).
-    try {
-      installSettingsSection(ctx, settingsNamespace('dsh-backup'), z.object({}), {}, { setSource: () => {}, onChange: () => {} })
-      log('settings namespace registered: dsh-backup')
-    } catch (e) {
-      log('settings namespace registration failed:', e?.message ?? e)
-    }
   } else {
     log('no ctx.inject; routes skipped')
   }
@@ -284,115 +273,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
     return count
   }
 
-  // ---- user-installed plugins ---------------------------------------------
-  // Enumerate the plugins the user actually installed (package.json
-  // dependencies minus the official host bundles). Returns [{ name, dir }].
-  function userPlugins() {
-    const webProfile = join(DATA_ROOT, 'profiles', 'web')
-    const pjPath = join(webProfile, 'package.json')
-    if (!existsSync(pjPath)) return []
-    try {
-      const pj = JSON.parse(readFileSync(pjPath, 'utf8'))
-      const deps = pj?.dependencies && typeof pj.dependencies === 'object' ? pj.dependencies : {}
-      const out = []
-      for (const name of Object.keys(deps)) {
-        if (HOSTED_BUNDLES.has(name)) continue
-        const dir = join(webProfile, 'node_modules', name)
-        if (existsSync(dir)) out.push({ name, dir })
-      }
-      return out
-    } catch {
-      return []
-    }
-  }
-
-  // Copy the user-installed plugin bodies into <dst>/插件本体/<name>/.
-  // Skips identity/key files and heavy noise dirs; returns {name, files}[].
-  // The per-plugin dir is always created (even with 0 changed files) so the
-  // backup reliably reflects which plugins were installed at backup time.
-  async function copyPluginBodies(dst, opts = {}) {
-    const out = []
-    for (const p of userPlugins()) {
-      const target = join(dst, '插件本体', p.name)
-      await fs.mkdir(target, { recursive: true })
-      const count = await copyTree(p.dir, target, {
-        onlyNewerThan: opts.onlyNewerThan,
-        skipKeys: true,
-        excludeDirs: PLUGIN_SKIP,
-      })
-      out.push({ name: p.name, files: count })
-    }
-    return out
-  }
-
-  // ---- user-installed skills ----------------------------------------------
-  // Skills live outside node_modules, under $DSH_HOME/skills/<name>/ (e.g. the
-  // ponytail set). Copy them into <dst>/技能/<name>/.
-  function skillsRoot() {
-    return join(DATA_ROOT, 'skills')
-  }
-
-  async function copySkills(dst, opts = {}) {
-    const src = skillsRoot()
-    if (!existsSync(src)) return { skills: [], files: 0 }
-    let files = 0
-    const names = []
-    const entries = await fs.readdir(src, { withFileTypes: true })
-    for (const e of entries) {
-      if (!e.isDirectory()) continue
-      names.push(e.name)
-      const target = join(dst, '技能', e.name)
-      await fs.mkdir(target, { recursive: true })
-      files += await copyTree(join(src, e.name), target, {
-        onlyNewerThan: opts.onlyNewerThan,
-        skipKeys: true,
-        excludeDirs: PLUGIN_SKIP,
-      })
-    }
-    return { skills: names, files }
-  }
-
-  // Restore skills from <backupPath>/技能 back into $DSH_HOME/skills.
-  async function restoreSkills(backupPath) {
-    const src = join(backupPath, '技能')
-    if (!existsSync(src)) return { restored: [], skipped: [] }
-    const dstRoot = skillsRoot()
-    const restored = []
-    const skipped = []
-    const entries = await fs.readdir(src, { withFileTypes: true })
-    for (const e of entries) {
-      if (!e.isDirectory()) continue
-      const d = join(dstRoot, e.name)
-      await copyTree(join(src, e.name), d, { skipKeys: true, excludeDirs: PLUGIN_SKIP })
-      restored.push(e.name)
-    }
-    return { restored, skipped }
-  }
-
-  // Restore plugin bodies from <backupPath>/插件本体 back into the web
-  // profile's node_modules. Never overwrites keys (handled by skipKeys).
-  async function restorePluginBodies(backupPath) {
-    const src = join(backupPath, '插件本体')
-    if (!existsSync(src)) return { restored: [], skipped: [] }
-    const webProfile = join(DATA_ROOT, 'profiles', 'web')
-    const restored = []
-    const skipped = []
-    const entries = await fs.readdir(src, { withFileTypes: true })
-    for (const e of entries) {
-      if (!e.isDirectory()) continue
-      const s = join(src, e.name)
-      const d = join(webProfile, 'node_modules', e.name)
-      // only restore plugins the profile actually declares
-      if (!userPlugins().some((p) => p.name === e.name)) {
-        skipped.push(e.name)
-        continue
-      }
-      await copyTree(s, d, { skipKeys: true, excludeDirs: PLUGIN_SKIP })
-      restored.push(e.name)
-    }
-    return { restored, skipped }
-  }
-
   // ---- full backup --------------------------------------------------------
   async function runFull() {
     await ensureDirs()
@@ -416,10 +296,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
       const s = join(webProfile, f)
       if (existsSync(s)) await copyFile(s, join(dir, '插件配置', `web-${f}`), true)
     }
-    // plugin bodies (user-installed plugins: code + their own config)
-    const pluginBodies = await copyPluginBodies(dir)
-    // user-installed skills (e.g. ponytail set)
-    const skills = await copySkills(dir)
     // memory archive (human-readable + session files)
     await copyTree(MEM_DIR(), join(dir, '记忆归档'))
     // regenerate memory archive from live sessions (fresh snapshot)
@@ -434,8 +310,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
       dataRoot: DATA_ROOT,
       sessionCount: await countFiles(join(dir, '会话')),
       sizeBytes: await dirSize(dir),
-      plugins: pluginBodies,
-      skills,
     }
     await fs.writeFile(join(dir, '备份清单.json'), JSON.stringify(manifest, null, 2), 'utf8')
 
@@ -492,10 +366,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
       const st = await fs.stat(settings).catch(() => null)
       if (st && st.mtimeMs >= cutoff) await copyFile(settings, join(dir, '配置', 'settings.yaml'), true)
     }
-    // plugin bodies (changed files only)
-    const pluginBodies = await copyPluginBodies(dir, { onlyNewerThan: cutoff })
-    // user-installed skills (changed files only)
-    const skills = await copySkills(dir, { onlyNewerThan: cutoff })
     // memory archive: always refresh for the touched projects
     await refreshMemoryArchive(MEM_DIR(), scope)
     await copyTree(MEM_DIR(), join(dir, '记忆归档'), { onlyNewerThan: cutoff })
@@ -507,8 +377,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
       refTime: refTime ? new Date(refTime).toISOString() : null,
       sessionCount,
       sizeBytes: await dirSize(dir),
-      plugins: pluginBodies,
-      skills,
     }
     await fs.writeFile(join(dir, '变更记录.json'), JSON.stringify(manifest, null, 2), 'utf8')
 
@@ -922,17 +790,6 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
       }
     }
 
-    // plugin bodies (user-installed plugins) — only on explicit scope
-    let plugins = null
-    if (scope === 'plugins' || scope === 'all') {
-      plugins = await restorePluginBodies(backupPath)
-      restored.plugins = plugins.restored
-      restored.pluginSkipped = plugins.skipped
-      const skills = await restoreSkills(backupPath)
-      restored.skills = skills.restored
-      restored.skillsSkipped = skills.skipped
-    }
-
     return {
       ok: true,
       scope,
@@ -1092,11 +949,9 @@ function createEngine({ backupRoot, fullRetention, incrementRetention, fullInter
 
 // ---- shared helpers -------------------------------------------------------
 function isTrustedRequest(req) {
-  // same-origin loopback check mirroring modlens: the Host header must be a
-  // loopback authority.
-  const host = req.headers.host || ''
-  const [h] = host.split(':')
-  return h === '127.0.0.1' || h === 'localhost' || h === '::1'
+  // 2026-10-25：改用共享四道闸（Host → 回环名 → Origin 同源 → 宿主 connection.requestRejection）。
+  // 本文件原先只有一项「Host 是回环」，2026-10-24 补了 Origin，现在把第三、四道一并接上。
+  return judgeRequest(req, { getConnection: connectionGetter, allowedHosts: guardAllowedHosts }).allow
 }
 
 function projectLabel(key) {

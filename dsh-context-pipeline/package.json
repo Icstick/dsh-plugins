@@ -1,0 +1,90 @@
+{
+  "name": "dsh-context-pipeline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "上下文流水线合体包：ACP（证据账本 / 上下文注入 / 治理）+ WC（跨会话工作状态）——两条 entry 同仓、单一 client 产物",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/adaptive-context/index.mjs",
+  "types": "./src/adaptive-context/types.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/adaptive-context/types.d.ts",
+      "default": "./src/adaptive-context/index.mjs"
+    },
+    "./work-continuity": {
+      "default": "./src/work-continuity/index.mjs"
+    },
+    "./context-maid": {
+      "default": "./src/context-maid/index.mjs"
+    },
+    "./client": {
+      "default": "./lib/client.js"
+    },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web",
+      "immediately": true
+    },
+    "compatibility": {
+      "dsh": "0.2.0-rc.1",
+      "dshReleases": {
+        "0.2.0-rc.1": "compatible",
+        "0.2.0-rc.2": "unknown",
+        "0.2.1-alpha.1": "unknown",
+        "0.2.1-alpha.2": "unknown"
+      },
+      "dshOperations": {
+        "0.2.0-rc.1": {
+          "install": "unknown",
+          "start": "unknown",
+          "uninstall": "unknown",
+          "rollback": "unknown"
+        }
+      },
+      "profiles": [
+        "web"
+      ]
+    }
+  },
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "preflight": "node scripts/preflight.cjs",
+    "switch:profile": "node scripts/switch-profile.cjs",
+    "link:deps": "node scripts/link-deps.cjs",
+    "sync:sources": "node scripts/sync-from-sources.cjs",
+    "test": "node --test \"test/*.test.mjs\" && node scripts/run-suite.cjs acp && node scripts/run-suite.cjs wc",
+    "test:acp": "node scripts/run-suite.cjs acp",
+    "test:wc": "node scripts/run-suite.cjs wc",
+    "test:client": "node --test \"test/*.test.mjs\""
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.0.2",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.1.0-alpha.0 <1.0.0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.1.0-alpha.0 <1.0.0",
+    "@deepseek-ai/dsh-llm": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/dsh-session": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/dsh-tools": ">=0.1.0-rc.8 <0.3.0",
+    "@deepseek-ai/schemastery": ">=3.18.4"
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  }
+}

@@ -2,41 +2,6 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [0.2.3] - 2026-08-19
-
-### Added
-- **注册 settings namespace**：`installSettingsSection(ctx, settingsNamespace('dsh-backup'), ...)` —— 使「DSH 备份」卡片出现在 设置 → 插件 → 插件配置 列表（与 DSH 重启同列表）。此前仅注册 `settings.plugin.item` 不生效（该页只渲染有 namespace 的插件）
-- **可折叠卡片外壳**：备份卡片加 `<li>` + 标题栏 + 折叠箭头（与 DSH 重启外观一致），默认折叠
-
-### Changed
-- **移除通用设置页卡片**：备份卡片只出现在插件配置页，不再出现在通用设置页（去掉 `settings.general.item` 注册）
-
-### Fixed
-- **插件列表卡片此前一直不显示**：真正根因是缺 settings namespace（0.2.2 的 key 修复是必要条件但非充分条件）
-
-## [0.2.2] - 2026-08-19
-
-### Fixed
-- **插件列表卡片不显示（部分）**：`settings.plugin.item` 是 keyed slot 需用 `key`（已改）。**注：完整根因是缺 settings namespace，见 0.2.3**
-
-## [0.2.1] - 2026-08-18
-
-### Fixed
-- **作用域包加载失败**：`cordis.patch.yml` 中插件挂载名仍为旧裸名 `dsh-backup`，导致 loader 按包名 import 时报 `Cannot find package 'dsh-backup'`。修复：改为完整包名 `@wntediluvian/dsh-backup`
-- **客户端模块注册失败**：`client.js` 中 `__ModuleLoader__.load({ id: 'dsh-backup' })` 注册名与包名不符，导致客户端报 `loaded without registering "@wntediluvian/dsh-backup"`。修复：改为 `id: '@wntediluvian/dsh-backup'`（与 modlens 的作用域包模式一致：patch name / client id 用完整包名，代码内注册名保留短名）
-
-## [0.2.0] - 2026-08-18
-
-### Changed
-- **包名改为作用域包**：`dsh-backup` → `@wntediluvian/dsh-backup`（作者作用域，规范发布）
-
-### Added
-- **插件本体备份**：自动发现并备份用户自装插件（读取 profile `package.json` 的 `dependencies`，排除官方 `@deepseek-ai` 包）→ `插件本体\<插件名>\`，含插件代码与其自带配置
-- **技能备份**：自动备份 `$DSH_HOME/skills\` 下全部用户技能（如 ponytail 系列）→ `技能\<技能名>\`
-- **自动发现机制**：以后新装插件/技能，下次备份自动包含，无需改代码或重启
-- **增量备份骨架**：即使文件未变化，也建立 `插件本体\`/`技能\` 目录结构，保证备份清单完整反映当时的插件安装情况
-- **还原支持插件+技能**：还原范围新增「+插件」档位（`scope: 'plugins'`），可一并恢复插件本体与技能
-
 ## [0.1.1] - 2026-08-18
 
 ### Added

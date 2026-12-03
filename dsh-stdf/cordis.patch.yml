@@ -1,0 +1,4 @@
+# dsh-stdf bundle patch: mount the STDF parsing tools.
+- insert:
+    - id: stdf
+      name: dsh-stdf

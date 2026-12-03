@@ -1,0 +1,14 @@
+{
+  "name": "dsh-yuki-moment",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "「此刻」——每步重装的运行时快照里，放一句御影雪正在过的日子（会话内固定）",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

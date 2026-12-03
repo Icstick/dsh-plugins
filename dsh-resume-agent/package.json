@@ -1,0 +1,17 @@
+{
+  "name": "dsh-resume-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "B2：报告 agent 相关服务的可达性（只读探测，不 resume）",
+  "license": "MIT",
+  "engines": { "node": "^22.19.0 || >=24.0.0" },
+  "files": ["index.mjs", "cordis.patch.yml", "README.md"],
+  "main": "./index.mjs",
+  "exports": {
+    ".": { "default": "./index.mjs" },
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

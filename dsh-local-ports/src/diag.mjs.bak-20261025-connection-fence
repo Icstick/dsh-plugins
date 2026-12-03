@@ -1,0 +1,94 @@
+// dsh-local-ports/diag —— 只读诊断口（原 dsh-diag-port，entry id 沿用 dsh-diag-port）
+//
+// 移植说明：业务逻辑照搬原实现，唯一改动是把自包含的 guard 换成 ../src/guard.mjs。
+// 三条硬教训（原样保留，都是装了三四轮才装上的）：
+//   ① 顶层不要 inject: ['webServer','connection'] —— 服务就绪得晚，插件一直 pending、路由 404 且静默。
+//      正解：inject = []，apply 里 ctx.inject(['webServer'], cb)。
+//   ② package.json 缺 exports / dsh.bundle.patch → DSH 不当它是 bundle，还是 404。
+//   ③ 栅栏放行时也要写 x-route-guard，否则从响应头看不出栅栏走没走到。
+
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+import fs from 'node:fs'
+import { createGuard, sendJson } from './guard.mjs'
+
+const CACHE_MS = 30000
+let cache = { at: 0, body: null }
+
+function findDoctor () {
+  const cands = [
+    path.join(process.env.DSH_WORKSPACE || 'D:\\DSH_workspace', '.tooling', 'scripts', 'dsh-doctor.mjs'),
+    path.join(process.cwd(), '.tooling', 'scripts', 'dsh-doctor.mjs'),
+  ]
+  for (const p of cands) {
+    try { if (fs.existsSync(p)) return p } catch {}
+  }
+  return null
+}
+
+function runDoctor (full) {
+  const now = Date.now()
+  if (cache.body && now - cache.at < CACHE_MS) return { ...cache.body, cached: true }
+  const script = findDoctor()
+  if (!script) return { ok: false, error: '找不到 dsh-doctor.mjs' }
+  const args = [script, '--json']
+  if (full) args.push('--full')
+  // 宿主进程里未必有 LOCALAPPDATA（实测 doctor 会报 "读 app.asar 失败: ENOENT"），显式补回去。
+  const env = { ...process.env }
+  if (!env.LOCALAPPDATA && process.env.USERPROFILE) {
+    env.LOCALAPPDATA = path.join(process.env.USERPROFILE, 'AppData', 'Local')
+  }
+  if (!env.DSH_WORKSPACE) env.DSH_WORKSPACE = 'D:\\DSH_workspace'
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 180000, env })
+  let parsed = null
+  try { parsed = JSON.parse(r.stdout || '') } catch {}
+  const body = {
+    ok: true, exit: r.status, ranFull: !!full, at: new Date().toISOString(), report: parsed,
+    raw: parsed ? undefined : String(r.stdout || r.stderr || '').slice(0, 2000),
+  }
+  cache = { at: now, body }
+  return body
+}
+
+export const name = 'dsh-local-ports/diag'
+export const inject = []
+
+export function apply (ctx, config = {}) {
+  const basePath = config.path || '/dsh-diag'
+  const guard = createGuard(ctx)
+
+  if (typeof ctx.inject !== 'function') {
+    try { console.warn('[dsh-local-ports/diag] 无 ctx.inject，路由跳过') } catch {}
+    return
+  }
+
+  ctx.inject(['webServer'], (scope) => {
+    try {
+      const ws = (scope && scope.webServer) || scope
+      if (!ws || typeof ws.register !== 'function') {
+        try { console.warn('[dsh-local-ports/diag] webServer 作用域没有 register：' + (scope ? Object.keys(scope).slice(0, 12).join(',') : 'null')) } catch {}
+        return
+      }
+      const mk = (routePath, handler) => ws.register({
+        kind: 'exact',
+        path: routePath,
+        handler: async (req, res) => {
+          if (guard(req, res, scope)) return
+          try {
+            sendJson(res, await handler(req))
+          } catch (err) {
+            sendJson(res, { ok: false, error: String((err && err.message) || err) }, 500)
+          }
+        },
+      })
+      mk(basePath + '/status', async () => runDoctor(false))
+      mk(basePath + '/full', async () => runDoctor(true))
+      mk(basePath + '/ping', async () => ({ ok: true, at: new Date().toISOString() }))
+      try { console.log('[dsh-local-ports/diag] 已注册 3 条只读路由 @ ' + basePath) } catch {}
+    } catch (e) {
+      try { console.warn('[dsh-local-ports/diag] 路由注册失败（不影响宿主）：' + ((e && e.message) || e)) } catch {}
+    }
+  })
+}
+
+export default { name, inject, apply }

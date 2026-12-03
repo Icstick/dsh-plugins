@@ -1,0 +1,11 @@
+# dsh-resume-agent —— bundle 层补丁（B2 探测版）
+#
+# ⚠️ 必须用 insert: —— 这是「把 entry 新增进去」。
+#    我第一版写成 `- id: xxx / config: {}`，那是「改一个**已存在**的 entry」，
+#    而本插件还没被插进去 ⇒ 装载失败、路由 404。
+#    （对照：同模板的 dsh-diag-port 用 insert，路由 200。）
+#    这条其实今天记录过：「cordis.patch.yml 同 id 多 entry = 后者整体覆盖，不是合并」——
+#    我读了、也写了，**但写的时候没用上**。
+- insert:
+    - id: dsh-resume-agent
+      name: 'dsh-resume-agent'

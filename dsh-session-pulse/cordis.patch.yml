@@ -1,0 +1,5 @@
+# dsh-session-pulse bundle layer.
+# 会话条状态视觉 + 待决断系统通知。同 id 的 patch entry 会被后者整体覆盖（不是合并）。
+- insert:
+    - id: session-pulse
+      name: dsh-session-pulse

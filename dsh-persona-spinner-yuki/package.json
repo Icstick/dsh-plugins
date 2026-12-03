@@ -1,0 +1,47 @@
+{
+  "name": "dsh-persona-spinner-yuki",
+  "version": "0.3.0",
+  "description": "DSH Web GUI 运行状态文案（默认「深度求索中...」）替换为 御影雪（Mikage Yuki）的口语表。人格固定在本包内，没有「选人格」的配置项；换人格 = 换包。（生成自 _shared/persona-spinner，勿手改）",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": {
+      "default": "./client.js"
+    },
+    "./persona.json": "./persona.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "phrases",
+    "persona.json",
+    "client.js",
+    "build.mjs",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "test": "node test-client.mjs && node test-host.mjs"
+  }
+}

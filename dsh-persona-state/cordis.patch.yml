@@ -1,0 +1,4 @@
+# dsh-persona-state bundle patch
+- insert:
+    - id: persona-state
+      name: dsh-persona-state

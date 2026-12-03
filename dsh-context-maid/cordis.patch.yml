@@ -1,0 +1,33 @@
+# dsh-context-maid bundle patch
+#
+# B19 R4（2026-11-13）：装上这个 bundle 就该接管，不再要求用户手工改 profile patch。
+# 做法：在 bundle patch 里就地 disable 两个官方实现。patch 的应用顺序是
+#   base bundle → web-app bundle → <本 bundle patch> → profile patch → --patch
+# 所以这里写在 profile 之前——用户仍然可以在 profile 里覆盖回去（同 id 后者整体覆盖）。
+#
+# 边界（诚实声明）：这里只覆盖**宿主平面**。agent preset 若在自己的组里用 isolate
+# 另挂了一份官方 compaction-basic，那是另一个 realm 的事，bundle patch 管不到——
+# 需要在 preset 里单独去掉 isolate 并 disable（见 MAID-B23 / README 装配说明）。
+- id: compaction-basic
+  disabled: true
+- id: tool-result-pruner
+  disabled: true
+- insert:
+    - id: context-maid
+      name: dsh-context-maid
+      # 注入必须写在「行」上（2026-09-18 定位）：cordis loader 建 fiber 注入表用的是
+      # entry.options.inject —— cordis-plugin-loader/lib/index.js:548
+      #   Inject.resolve(fiber.entry.options.inject, fiber.inject)
+      # 模块里的 `export const inject` 对 loader 装载的行不生效。缺这两个绑定，
+      # MaidCompactionEngine 继承的官方 compactIfNeeded 第一步 this.ctx.tokenMeter 就抛
+      # "cannot get property ... without inject"，表现为 runPreCleanup 照跑、
+      # 压力/溢出压缩永不发生（maid-trace.log 里有原始 stack）。
+      # 三个都要：官方 compactIfNeeded 用到 tokenMeter(885/959/982)、llm(903)、sessions.flush(966)。
+      # 2026-12-02（0.2.3-alpha.3 兼容）：官方 BasicCompactionEngine 构造函数会
+      # this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)，并把返回的
+      # Promise 存进 this.answeredRoute；官方 summarize() 第一行就 await 它读 stateOf。
+      # 没声明这条 inject，cordis 不会等 session-projection 就绪——服务晚到时构造抛错被
+      # apply 的 catch 吞成「旁路模式」，但 super(ctx) 已经把 ctx.compaction 注册成
+      # 半初始化对象：/compact 能调到它，进 summarize 就炸
+      # "Cannot read properties of undefined (reading 'stateOf')"。C 机 2026-12-02 实证。
+      inject: [llm, tokenMeter, sessions, sessionProjections]

@@ -1,0 +1,51 @@
+# dsh-context-pipeline —— 上下文流水线合体包（阶段 2 合体第一步，2026-10-25）
+#
+# 一次 insert 两条 entry，**entry id 一个都没改**：
+#   开关、profile patch 里同 id 的 config 覆盖、账本里的 plugin: 归属，全都按 id 认人。
+#   账本里的 plugin: 'dsh-adaptive-context' / 'dsh-work-continuity' 是**历史归属标签**，
+#   故意保留原值（改了等于抹掉历史行的出处）。
+#
+# 两条 entry 的加载形态不一样，别改：
+#   adaptive-context —— 包根 entry，name 就是包名
+#   work-continuity  —— 子路径 entry，靠 exports["./work-continuity"] 解析
+#
+# ⚠ 子路径 entry 的依赖解析：DSH 加载子路径 entry 时，entry 文件按**真实路径**跑
+#   （D:\DSH_workspace\...），Node 从那里往上找 node_modules。所以本包必须自带
+#   node_modules/@deepseek-ai/schemastery 窄链接（preflight 会查）。换机部署要重建。
+#
+# 存储/服务/工具名一律没动：ACP 仍落 $DSH_HOME/acp，WC 仍落 $DSH_HOME/dsh-work-continuity；
+# 服务仍是 acp / work；工具仍是 acp_query / work_state / checkpoint。
+- insert:
+    - id: adaptive-context
+      name: dsh-context-pipeline
+    - id: work-continuity
+      name: 'dsh-context-pipeline/work-continuity'
+    # maid 最后进（2026-10-25）：它同时消费 acp 与 work 两个服务，两半都在本包后才安全。
+    - id: context-maid
+      name: 'dsh-context-pipeline/context-maid'
+      # 2026-11-08：原来漏了这行。maid 源码注释明确要求 inject 写在「行」上
+      # （loader 建 fiber 注入表用 entry.options.inject，模块级 export 不生效）。
+      # 2026-12-02（0.2.3-alpha.3 兼容）：官方 BasicCompactionEngine 构造函数会
+      # this.ctx.sessionProjections.register(answeredRouteProjectionDefinition)，并把返回的
+      # Promise 存进 this.answeredRoute；官方 summarize() 第一行就 await 它读 stateOf。
+      # 没声明这条 inject，cordis 不会等 session-projection 就绪——服务晚到时构造抛错被
+      # apply 的 catch 吞成「旁路模式」，但 super(ctx) 已经把 ctx.compaction 注册成
+      # 半初始化对象：/compact 能调到它，进 summarize 就炸
+      # "Cannot read properties of undefined (reading 'stateOf')"。C 机 2026-12-02 实证。
+      inject: [llm, tokenMeter, sessions, sessionProjections]
+
+# B19 R4（源仓 dsh-context-maid 2026-11-13 就写了，本镜像 2026-11-30 才补）：
+# **装上这个 bundle 就该接管**，不再要求用户手工改 profile patch。
+# 做法：在 bundle patch 里就地 disable 两个官方实现。patch 的应用顺序是
+#   base bundle → web-app bundle → <本 bundle patch> → profile patch → --patch
+# 所以这里写在 profile 之前 —— 用户仍然可以在 profile 里覆盖回去（同 id 后者整体覆盖）。
+#
+# 边界（诚实声明）：这里只覆盖**宿主平面**。agent preset 若在自己的组里用 isolate
+# 另挂了一份官方 compaction-basic，那是另一个 realm 的事，bundle patch 管不到 ——
+# 需要在 preset 里单独去掉 isolate 并 disable（见 MAID-B23 / README 装配说明）。
+# 2026-11-30 实查：A 的 mio preset 至今仍是 isolate 私有 realm + 官方 compaction-basic，
+# 但审计库里 95 次 fold 没有一条 foreign-fold，说明自动压缩那条路径仍在 maid 手上。
+- id: compaction-basic
+  disabled: true
+- id: tool-result-pruner
+  disabled: true
