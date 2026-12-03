@@ -1,11 +1,11 @@
 # dsh-plugins
 
-> 自动聚合备份：每个插件一个子目录，内容为 C（cloud-server）上裸仓库主分支的最新快照，不含 .git 与 node_modules。
+> 自动聚合备份：每个插件一个子目录，内容为 C（cloud-server）上 Gitea 组织 dsh 的主分支快照，不含 .git 与 node_modules。
 > 生成时间：
 2026-12-03
 ，共 
 35
- 个插件。开发主线是 C 上的 Gitea（git.spacesteampunk.cn），本仓只做备份与分发。
+ 个插件。开发主线是 Gitea（git.spacesteampunk.cn），本仓只做备份与分发。
 
 ## 插件清单
 
@@ -43,7 +43,7 @@
 | [dsh-tool-defer](./dsh-tool-defer) | main | 5d0a019 | 2026-09-25 | 14 | 101 KB |
 | [dsh-usage-card](./dsh-usage-card) | main | f3000f7 | 2026-12-03 | 30 | 340 KB |
 | [dsh-voice-read](./dsh-voice-read) | main | d018f95 | 2026-10-25 | 14 | 33 KB |
-| [dsh-weaver](./dsh-weaver) | main | b1fb221 | 2026-11-30 | 12 | 65 KB |
+| [dsh-weaver](./dsh-weaver) | main | ad2ce04 | 2026-12-03 | 13 | 66 KB |
 | [dsh-work-continuity](./dsh-work-continuity) | main | acc8625 | 2026-12-03 | 33 | 379 KB |
 | [dsh-yuki-moment](./dsh-yuki-moment) | machines/w/main | 4a3749f | 2026-10-13 | 56 | 33 KB |
 

@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-03",
-  "source": "cloud-server:/mnt/datadisk/git",
+  "source": "gitea:dsh",
   "count": 35,
   "plugins": [
     {
@@ -262,10 +262,10 @@
     {
       "name": "dsh-weaver",
       "ref": "main",
-      "commit": "b1fb221",
-      "date": "2026-11-30",
-      "files": 12,
-      "bytes": 66287
+      "commit": "ad2ce04",
+      "date": "2026-12-03",
+      "files": 13,
+      "bytes": 67823
     },
     {
       "name": "dsh-work-continuity",
